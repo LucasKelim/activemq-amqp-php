@@ -1,0 +1,13 @@
+{
+    "name": "ifc-dw2/activemq-amqp-php",
+    "description": "Trabalho prático de Mensageria com Apache ActiveMQ e Protocolo AMQP 1.0 em PHP",
+    "type": "project",
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "require": {
+        "php": ">=8.1"
+    }
+}

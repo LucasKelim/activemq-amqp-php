@@ -1,0 +1,26 @@
+services:
+  activemq:
+    image: apache/activemq-classic:latest
+    container_name: activemq-broker
+    ports:
+      - "8161:8161"   # Console Web de Administração (http://localhost:8161 - admin/admin)
+      - "5672:5672"   # Protocolo AMQP 1.0
+      - "61616:61616" # OpenWire (JMS)
+      - "61613:61613" # STOMP
+      - "1883:1883"   # MQTT
+    volumes:
+      - activemq_data:/opt/apache-activemq/data
+    restart: unless-stopped
+
+  php:
+    image: composer:latest
+    container_name: amqp-php-cli
+    working_dir: /app
+    volumes:
+      - ./:/app
+    depends_on:
+      - activemq
+    entrypoint: ["php"]
+
+volumes:
+  activemq_data:
