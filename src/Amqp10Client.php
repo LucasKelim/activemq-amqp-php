@@ -133,9 +133,9 @@ class Amqp10Client
         $open = $this->encodeDescribedList(self::DESC_OPEN, [
             $this->encodeString($this->containerId),
             $this->encodeString($this->host),
-            $this->encodeUInt(65536), // max-frame-size
-            $this->encodeUShort(255), // channel-max
-            $this->encodeUInt(120000) // idle-time-out (120s)
+            $this->encodeUInt(65536),  // max-frame-size
+            $this->encodeUShort(255),  // channel-max
+            $this->encodeUInt(600000), // idle-time-out (10 minutos)
         ]);
         $this->sendFrame(self::FRAME_AMQP, 0, $open);
 
@@ -370,6 +370,59 @@ class Amqp10Client
         }
     }
 
+    /**
+     * Envia um frame vazio (AMQP 1.0 Heartbeat) para impedir que o ActiveMQ encerre
+     * a conexão por inatividade (local-idle-timeout padrão de 30s).
+     */
+    public function sendHeartbeat(): void
+    {
+        if ($this->socket !== null) {
+            $this->sendFrame(self::FRAME_AMQP, 0, '');
+        }
+    }
+
+    /**
+     * Aguarda a quantidade de segundos informada enviando heartbeats AMQP 1.0 a cada 10s.
+     */
+    public function sleepWithHeartbeat(int $seconds): void
+    {
+        $endTime = microtime(true) + $seconds;
+        while (true) {
+            $remaining = $endTime - microtime(true);
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $waitSec = (int) min(10, floor($remaining));
+            $waitUsec = (int) (($remaining - floor($remaining)) * 1_000_000);
+            if ($waitSec >= 10) {
+                $waitUsec = 0;
+            }
+
+            if ($this->socket !== null) {
+                $read = [$this->socket];
+                $write = null;
+                $except = null;
+                $changed = @stream_select($read, $write, $except, $waitSec, $waitUsec);
+
+                if ($changed > 0) {
+                    // Consome eventual frame vazio (heartbeat) enviado pelo broker
+                    $header = $this->readExact(8);
+                    $unpacked = unpack('Nsize/Cdoff/Ctype/nchannel', $header);
+                    $bodyLen = (int) $unpacked['size'] - ((int) $unpacked['doff'] * 4);
+                    if ($bodyLen > 0) {
+                        $this->readExact($bodyLen);
+                    }
+                }
+
+                // Envia heartbeat proativo ao broker para renovar o idle-timeout
+                $this->sendHeartbeat();
+            } else {
+                usleep((int) (min(10, $remaining) * 1_000_000));
+            }
+        }
+    }
+
     public function getContainerId(): string
     {
         return $this->containerId;
@@ -389,9 +442,35 @@ class Amqp10Client
     /**
      * @return array{type: int, channel: int, descriptor: int|null, raw: string}
      */
-    private function readFrame(): array
+    private function readFrame(int $maxWaitSeconds = 360): array
     {
+        $deadline = microtime(true) + $maxWaitSeconds;
+
         while (true) {
+            if ($this->socket === null) {
+                throw new RuntimeException('Socket fechado.');
+            }
+
+            $remaining = $deadline - microtime(true);
+            if ($remaining <= 0) {
+                throw new RuntimeException('Timeout aguardando dados do broker ActiveMQ via AMQP.');
+            }
+
+            // Aguarda no máximo 10s por vez; se não chegar nada, envia heartbeat AMQP 1.0
+            $read = [$this->socket];
+            $write = null;
+            $except = null;
+            $changed = @stream_select($read, $write, $except, (int) min(10, ceil($remaining)), 0);
+
+            if ($changed === false) {
+                throw new RuntimeException('Erro ao aguardar leitura no socket AMQP.');
+            }
+
+            if ($changed === 0) {
+                $this->sendHeartbeat();
+                continue;
+            }
+
             $header = $this->readExact(8);
             $unpacked = unpack('Nsize/Cdoff/Ctype/nchannel', $header);
             $size = (int) $unpacked['size'];
@@ -407,7 +486,7 @@ class Amqp10Client
             $bodyLen = $size - ($doff * 4);
             if ($bodyLen <= 0) {
                 // Empty frame (heartbeat AMQP 1.0) -> responde com empty frame e continua aguardando
-                $this->sendFrame(self::FRAME_AMQP, 0, '');
+                $this->sendHeartbeat();
                 continue;
             }
 

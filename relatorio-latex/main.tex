@@ -1,0 +1,319 @@
+\documentclass[11pt,a4paper]{article}
+
+% ==============================================================================
+% Pacotes essenciais (100% compatíveis com Overleaf / pdfLaTeX)
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\geometry{a4paper, left=2.5cm, right=2.0cm, top=2.5cm, bottom=2.0cm}
+
+\usepackage{setspace}
+\setstretch{1.15}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{indentfirst}
+
+\emergencystretch=3em
+\captionsetup{font=small, labelfont=bf}
+
+% Configuração visual para blocos de código-fonte
+\definecolor{codebg}{RGB}{248,249,250}
+\definecolor{codeframe}{RGB}{210,214,220}
+\definecolor{codekw}{RGB}{0,92,197}
+\definecolor{codecomment}{RGB}{106,115,125}
+\definecolor{codestring}{RGB}{3,47,98}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codekw}\bfseries,
+    commentstyle=\color{codecomment}\itshape,
+    stringstyle=\color{codestring},
+    breaklines=true,
+    breakatwhitespace=true,
+    numbers=left,
+    numberstyle=\tiny\color{codecomment},
+    numbersep=6pt,
+    tabsize=4,
+    showstringspaces=false,
+    captionpos=b,
+    inputencoding=utf8,
+    extendedchars=true,
+    literate={á}{{\'a}}1 {ã}{{\~a}}1 {â}{{\^a}}1 {à}{{\`a}}1
+             {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1 {ó}{{\'o}}1
+             {õ}{{\~o}}1 {ô}{{\^o}}1 {ú}{{\'u}}1 {ç}{{\c{c}}}1
+             {Á}{{\'A}}1 {Ã}{{\~A}}1 {É}{{\'E}}1 {Í}{{\'I}}1
+             {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ç}{{\c{C}}}1
+}
+
+% ==============================================================================
+% Início do Documento
+% ==============================================================================
+\begin{document}
+
+% ------------------------------------------------------------------------------
+% Cabeçalho Científico Compacto (Estilo Artigo Acadêmico)
+% ------------------------------------------------------------------------------
+\begin{center}
+    {\small \textbf{INSTITUTO FEDERAL CATARINENSE -- CAMPUS RIO DO SUL}}\\
+    {\footnotesize Disciplina: Desenvolvimento Web II \quad|\quad Professor: Wesley dos Reis Bezerra}\\[0.6cm]
+
+    {\Large \textbf{Experimenta\c{c}\~{a}o de Mensageria Ass\'{i}ncrona com Apache ActiveMQ e Protocolo AMQP 1.0 em PHP Containerizado}}\\[0.45cm]
+
+    {\normalsize \textbf{Lucas Kelim}}\\
+    {\footnotesize Reposit\'{o}rio do Projeto: \url{https://github.com/LucasKelim/activemq-amqp-php} \quad|\quad Novembro de 2026}
+\end{center}
+
+\vspace{0.2cm}
+
+% ------------------------------------------------------------------------------
+% Resumo e Abstract
+% ------------------------------------------------------------------------------
+\begin{abstract}
+\noindent
+A comunica\c{c}\~{a}o ass\'{i}ncrona mediada por \textit{Message Brokers} \'{e} essencial em sistemas distribu\'{i}dos, Internet das Coisas (IoT) e computa\c{c}\~{a}o em nevoeiro (\textit{Fog Computing}), pois desacopla produtores e consumidores no tempo e no espa\c{c}o. Este relat\'{o}rio apresenta a implementa\c{c}\~{a}o e a avalia\c{c}\~{a}o experimental de um ambiente de mensageria utilizando \textbf{Apache ActiveMQ Classic} em \textbf{Docker} integrado a aplica\c{c}\~{o}es clientes em \textbf{PHP} sob o protocolo \textbf{AMQP 1.0} (ISO/IEC 19464). Desenvolveram-se um produtor que publica cinco mensagens em intervalos de um minuto e um consumidor executado em cinco inst\^{a}ncias concorrentes com leitura \'{u}nica (\textit{link-credit = 1}). Foram avaliados tr\^{e}s cen\'{a}rios: (i) fila \textit{Point-to-Point} com consumidores competidores; (ii) difus\~{a}o \textit{Fan-out} em t\'{o}pico \textit{Publish/Subscribe}; e (iii) persist\^{e}ncia em disco (KahaDB) versus mensagens vol\'{a}teis diante do rein\'{i}cio do \textit{broker}. Os resultados validam o cliente AMQP 1.0 nativo em PHP, evidenciam a necessidade de \textit{heartbeats} em conex\~{o}es de longa dura\c{c}\~{a}o e ilustram o \textit{trade-off} entre durabilidade e lat\^{e}ncia.
+
+\vspace{0.15cm}
+\noindent \textbf{Palavras-chave:} Mensageria Ass\'{i}ncrona; Apache ActiveMQ; AMQP 1.0; Docker; PHP; Fan-out; Persist\^{e}ncia.
+\end{abstract}
+
+\renewcommand{\abstractname}{Abstract}
+\begin{abstract}
+\noindent
+Asynchronous communication via Message Brokers is essential in distributed systems, IoT, and Fog Computing, decoupling producers and consumers in time and space. This report presents the implementation and experimental evaluation of a messaging setup using \textbf{Apache ActiveMQ Classic} on \textbf{Docker} integrated with \textbf{PHP} clients over \textbf{AMQP 1.0} (ISO/IEC 19464). A producer publishing five messages at one-minute intervals and five concurrent consumer instances reading one message each (\textit{link-credit = 1}) were evaluated across three scenarios: (i) Point-to-Point queues with competing consumers; (ii) Fan-out Publish/Subscribe topics; and (iii) disk persistence (KahaDB) versus volatile in-memory messages across broker restarts. Results confirm the native PHP AMQP 1.0 client, highlight the role of heartbeats during idle intervals, and demonstrate the trade-off between durability and latency.
+
+\vspace{0.15cm}
+\noindent \textbf{Keywords:} Asynchronous Messaging; Apache ActiveMQ; AMQP 1.0; Docker; PHP; Fan-out; Persistence.
+\end{abstract}
+
+% ==============================================================================
+% 1. INTRODUÇÃO
+% ==============================================================================
+\section{Introdu\c{c}\~{a}o}
+
+Sistemas distribu\'{i}dos modernos e ecossistemas de Internet das Coisas (IoT) integrados \`{a} computa\c{c}\~{a}o em nevoeiro (\textit{Fog Computing}) demandam mecanismos de comunica\c{c}\~{a}o escal\'{a}veis, desacoplados e tolerantes a falhas \cite{dizdarevic2019survey,bezerra2020dev}. Diferentemente do modelo s\'{i}ncrono de requisi\c{c}\~{a}o/resposta (como HTTP tradicional), o \textit{Message-Oriented Middleware} (MOM) introduz um \textit{broker} centralizado respons\'{a}vel por receber, rotear, armazenar e entregar mensagens entre produtores e consumidores de maneira ass\'{i}ncrona \cite{eugster2003many,hohpe2004eip}.
+
+Entre os principais protocolos de mensageria analisados na literatura --- MQTT, STOMP e AMQP (\textit{Advanced Message Queuing Protocol}) \cite{bezerra2020time,bezerra2024security,naik2017choice} --- o AMQP destaca-se pela robustez, seguran\c{c}a e suporte a m\'{u}ltiplos padr\~{o}es de roteamento. Este trabalho tem como objetivo implementar e avaliar experimentalmente um ambiente de mensageria com \textbf{Apache ActiveMQ Classic} containerizado em \textbf{Docker} e clientes em \textbf{PHP} comunicando-se via \textbf{AMQP 1.0}, contemplando: (i) publica\c{c}\~{a}o de cinco mensagens com intervalo de um minuto; (ii) leitura concorrente por cinco inst\^{a}ncias consumidoras (uma mensagem por inst\^{a}ncia); e (iii) explora\c{c}\~{a}o pr\'{a}tica de filas, difus\~{a}o \textit{fan-out}, persist\^{e}ncia em disco e n\'{i}veis de qualidade de servi\c{c}o (QoS).
+
+% ==============================================================================
+% 2. REFERENCIAL TEÓRICO
+% ==============================================================================
+\section{Referencial Te\'{o}rico}
+\label{sec:referencial}
+
+\subsection{Arquitetura Publish/Subscribe, Filas e T\'{o}picos}
+
+Bezerra et al. \cite{bezerra2024security} classificam protocolos de mensagem em \textit{cliente/servidor} (consulta ativa ao servidor) e \textit{publish/subscribe} (\textit{pub/sub}), no qual clientes assinam canais l\'{o}gicos e s\~{a}o notificados pelo \textit{broker} assim que novos dados chegam. Na pr\'{a}tica, dois padr\~{o}es principais governam a entrega \cite{eugster2003many,hohpe2004eip}:
+\begin{itemize}
+    \item \textbf{Fila (\textit{Point-to-Point} / Consumidores Competidores):} cada mensagem publicada \'{e} entregue a \textbf{apenas um} consumidor dispon\'{i}vel, permitindo distribuir carga entre m\'{u}ltiplas inst\^{a}ncias sem duplicidade.
+    \item \textbf{T\'{o}pico (\textit{Publish/Subscribe} / \textit{Fan-out}):} cada mensagem publicada \'{e} replicada pelo \textit{broker} e entregue simultaneamente a \textbf{todos} os assinantes ativos inscritos naquele t\'{o}pico.
+\end{itemize}
+
+\subsection{O Protocolo AMQP 1.0 e o Apache ActiveMQ Classic}
+
+Originado no setor financeiro em 2003 pela JPMorgan, o AMQP evoluiu para a norma internacional \textbf{AMQP 1.0 (ISO/IEC 19464)} \cite{oasis2012amqp,naik2017choice}. Ao contr\'{a}rio da vers\~{a}o anterior (AMQP 0-9-1, usada no RabbitMQ), o AMQP 1.0 \'{e} um protocolo bin\'{a}rio sim\'{e}trico na camada de transporte estruturado em \textit{frames} e \textit{performatives} (\texttt{OPEN}, \texttt{BEGIN}, \texttt{ATTACH}, \texttt{FLOW}, \texttt{TRANSFER}, \texttt{DISPOSITION}, \texttt{DETACH}, \texttt{END} e \texttt{CLOSE}) \cite{oasis2012amqp}. Por essa diferen\c{c}a estrutural, bibliotecas PHP restritas ao AMQP 0-9-1 (como \texttt{php-amqplib}) n\~{a}o interoperam com \textit{brokers} AMQP 1.0 como o ActiveMQ.
+
+Segundo Bezerra e Westphall \cite{bezerra2020time} e Bezerra et al. \cite{bezerra2024security}, o AMQP oferece: (i) dois n\'{i}veis de QoS --- \textit{settle format} (pr\'{e}-confirmado) e \textit{unsettle format} (confi\'{a}vel, com confirma\c{c}\~{a}o via \texttt{DISPOSITION Accepted}); (ii) roteamento por \textit{fan-out}, t\'{o}picos e cabe\c{c}alhos; (iii) seguran\c{c}a via \textbf{SSL/TLS} e autentica\c{c}\~{a}o \textbf{SASL}; e (iv) transmiss\~{a}o \textit{full-duplex}. Em avalia\c{c}\~{o}es comparativas frente a MQTT e STOMP \cite{bezerra2024security}, o AMQP apresentou maior sobrecarga de conex\~{a}o, mem\'{o}ria (8--9~MB) e bytes trafegados (2.088~bytes autenticados), mas atingiu o \textbf{menor tempo de publica\c{c}\~{a}o de dados} devido ao modo \textit{full-duplex}, sendo indicado para ambientes com rede confi\'{a}vel que priorizam seguran\c{c}a e integridade.
+
+O \textbf{Apache ActiveMQ Classic} \'{e} um \textit{broker} multiprotocolo de c\'{o}digo aberto com suporte nativo a \textbf{AMQP 1.0} (porta \texttt{5672}), OpenWire (\texttt{61616}), STOMP (\texttt{61613}), MQTT (\texttt{1883}) e console web administrativo (\texttt{8161}) \cite{activemq_amqp}. No ActiveMQ, prefixos \texttt{queue://} e \texttt{topic://} definem filas e t\'{o}picos, enquanto o atributo \texttt{Header.durable} da mensagem AMQP 1.0 controla a persist\^{e}ncia: quando \texttt{true}, o \textit{broker} grava a mensagem em disco no banco \textbf{KahaDB}; quando \texttt{false}, mant\'{e}m apenas em mem\'{o}ria RAM. O uso de \textbf{Docker} e \textbf{Docker Compose}, conforme discutido em \cite{bezerra2020dev}, isola o \textit{broker}, o volume do KahaDB e o interpretador PHP, garantindo total reprodutibilidade do experimento.
+
+% ==============================================================================
+% 3. MATERIAIS, MÉTODOS E ARQUITETURA
+% ==============================================================================
+\section{Materiais, M\'{e}todos e Arquitetura da Solu\c{c}\~{a}o}
+\label{sec:metodologia}
+
+A Tabela~\ref{tab:tecnologias} resume as tecnologias adotadas no ambiente experimental, seguindo o padr\~{a}o de documenta\c{c}\~{a}o de \cite{bezerra2020dev}. O c\'{o}digo-fonte completo est\'{a} dispon\'{i}vel em \url{https://github.com/LucasKelim/activemq-amqp-php}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Tecnologias, vers\~{o}es e protocolos utilizados no ambiente experimental.}
+\label{tab:tecnologias}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+\textbf{Tecnologia} & \textbf{Tipo} & \textbf{Protocolo / Papel} & \textbf{Vers\~{a}o / Imagem} \\
+\midrule
+Docker / Compose & Containeriza\c{c}\~{a}o & Orquestra\c{c}\~{a}o de servi\c{c}os & Docker Desktop (macOS) \\
+Apache ActiveMQ Classic & \textit{Message Broker} & AMQP 1.0 (5672) / Web (8161) & \texttt{apache/activemq-\allowbreak classic:latest} \\
+PHP CLI & Linguagem & Produtor, Consumidor e Cliente & PHP 8.3+ (\texttt{composer:\allowbreak latest}) \\
+\texttt{Amqp10Client.php} & Cliente Nativo & OASIS AMQP 1.0 + SASL PLAIN & Implementa\c{c}\~{a}o pr\'{o}pria (TCP) \\
+KahaDB & Armazenamento & Persist\^{e}ncia de mensagens & Nativo ActiveMQ (volume Docker) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Ambiente Docker e Cliente AMQP 1.0 Nativo em PHP}
+
+O arquivo \texttt{docker-compose.yml} (Listagem~\ref{lst:compose}) orquestra o \textit{broker} \texttt{activemq} (com o volume \texttt{activemq\_data} para o KahaDB) e o servi\c{c}o \texttt{php} (imagem \texttt{composer:latest}), executando os \textit{scripts} sem exigir instala\c{c}\~{a}o local de PHP.
+
+\begin{lstlisting}[language=bash, caption={Orquestra\c{c}\~{a}o dos servi\c{c}os ActiveMQ e PHP em \texttt{docker-compose.yml}.}, label={lst:compose}]
+services:
+  activemq:
+    image: apache/activemq-classic:latest
+    container_name: activemq-broker
+    ports:
+      - "8161:8161"   # Console Web (admin/admin)
+      - "5672:5672"   # Protocolo AMQP 1.0
+    volumes:
+      - activemq_data:/opt/apache-activemq/data
+    restart: unless-stopped
+
+  php:
+    image: composer:latest
+    working_dir: /app
+    volumes:
+      - ./:/app
+    depends_on: [activemq]
+    entrypoint: ["php"]
+\end{lstlisting}
+
+Para atender estritamente ao protocolo \textbf{AMQP 1.0} exigido pelo ActiveMQ sem extens\~{o}es C externas, implementou-se a classe \texttt{App\textbackslash\allowbreak Amqp10Client} (\texttt{src/Amqp10Client.php}) sobre \textit{sockets} TCP do PHP. Seguindo o fluxo experimental de Bezerra et al. \cite{bezerra2020dev,bezerra2024security} (conex\~{a}o $\rightarrow$ publica\c{c}\~{a}o/leitura $\rightarrow$ desconex\~{a}o), o cliente executa: (1) autentica\c{c}\~{a}o \textbf{SASL PLAIN} (\texttt{AMQP\textbackslash x03\allowbreak\textbackslash x01\allowbreak\textbackslash x00\allowbreak\textbackslash x00}); (2) abertura de conex\~{a}o e sess\~{a}o AMQP 1.0 (\texttt{OPEN}/\texttt{BEGIN}); (3) cria\c{c}\~{a}o do link (\texttt{ATTACH}) com \textit{capability} \texttt{queue} ou \texttt{topic}; (4) controle de fluxo (\texttt{FLOW} com \textbf{\texttt{link-credit = 1}} no consumidor, garantindo leitura \'{u}nica por inst\^{a}ncia), transfer\^{e}ncia (\texttt{TRANSFER}) com se\c{c}\~{o}es \texttt{Header} (\texttt{durable}), \texttt{Properties} (\texttt{message-id}) e \texttt{AmqpValue} (JSON), e confirma\c{c}\~{a}o (\texttt{DISPOSITION Accepted}); e (5) encerramento limpo (\texttt{DETACH}/\allowbreak\texttt{END}/\allowbreak\texttt{CLOSE}).
+
+\textbf{Desafio t\'{e}cnico solucionado (\textit{Heartbeat} AMQP 1.0):} nos testes iniciais com intervalo de 60~segundos, o ActiveMQ encerrava conex\~{o}es ociosas ap\'{o}s 30~segundos com o erro \texttt{amqp:resource-limit-\allowbreak exceeded} (\texttt{local-idle-timeout expired}). O problema foi resolvido implementando os m\'{e}todos \texttt{sendHeartbeat()} e \texttt{sleepWithHeartbeat()} com \texttt{stream\_select()}, enviando \textit{frames} vazios AMQP 1.0 (8~bytes) a cada 10~segundos tanto no produtor quanto nos consumidores em espera.
+
+Os \textit{scripts} \texttt{src/producer.php} (padr\~{a}o: 5 mensagens, intervalo de 60s, parametriz\'{a}vel via \texttt{--mode=queue|fanout}, \texttt{--persistent=\allowbreak true|false}, \texttt{--settled=\allowbreak false|true} e \texttt{--ttl}), \texttt{src/consumer.php} (leitura \'{u}nica por inst\^{a}ncia \texttt{--instance=1..5}) e \texttt{run\_consumers.sh} (disparo paralelo das 5 inst\^{a}ncias) comp\~{o}em a aplica\c{c}\~{a}o cliente.
+
+% ==============================================================================
+% 4. EXPERIMENTOS, RESULTADOS E DISCUSSÃO
+% ==============================================================================
+\section{Experimentos, Resultados e Discuss\~{a}o}
+\label{sec:resultados}
+
+\subsection{Cen\'{a}rio 1: Fila \textit{Point-to-Point} com 5 Consumidores Competidores}
+
+Foram iniciadas cinco inst\^{a}ncias consumidoras via \texttt{./run\_consumers.sh} em \texttt{queue://dw2.mensagens} e o produtor padr\~{a}o (\texttt{docker compose run --rm php src/producer.php}) publicando 5 mensagens persistentes (\texttt{Header.durable = true}) com QoS \textit{unsettle format} e intervalo de \textbf{60 segundos}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{imagens/cenario1/2terminais.jpg}
+    \caption{Cen\'{a}rio 1: \`{a} esquerda, as 5 inst\^{a}ncias consumidoras lendo 1 mensagem cada; \`{a} direita, o produtor publicando 5 mensagens a cada 60~segundos com \textit{heartbeat} AMQP 1.0 ativo.}
+    \label{fig:c1_terminais}
+\end{figure}
+
+Como mostra a Figura~\ref{fig:c1_terminais} e detalha a Tabela~\ref{tab:cenario1}, o produtor conectou em \textbf{4,06~ms} e publicou rigorosamente a cada minuto (\texttt{12:25:59} a \texttt{12:29:59}), com tempo m\'{e}dio de publica\c{c}\~{a}o de \textbf{9,55~ms}. Cada mensagem foi consumida por uma \'{u}nica inst\^{a}ncia distinta, que enviou \texttt{ACK} e encerrou sem quedas de conex\~{a}o. Na Figura~\ref{fig:c1_activemq}, o console do ActiveMQ confirma \texttt{Number Of Pending Messages = 0} e igualdade entre \texttt{Messages Enqueued} e \texttt{Messages Dequeued} (16 acumuladas).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Cronologia das publica\c{c}\~{o}es e distribui\c{c}\~{a}o entre as 5 inst\^{a}ncias no Cen\'{a}rio 1.}
+\label{tab:cenario1}
+\begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}p{1.6cm}>{\centering\arraybackslash}p{2.3cm}>{\centering\arraybackslash}X>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.6cm}@{}}
+\toprule
+\textbf{Mensagem} & \textbf{Hor\'{a}rio (UTC)} & \textbf{Message ID} & \textbf{Tempo Pub. (ms)} & \textbf{Inst\^{a}ncia Leitora} \\
+\midrule
+\#1 & 12:25:59 & \texttt{dw2-msg-01-1795523159} & 3,24 & Inst\^{a}ncia \#3 \\
+\#2 & 12:26:59 & \texttt{dw2-msg-02-1795523219} & 11,90 & Inst\^{a}ncia \#5 \\
+\#3 & 12:27:59 & \texttt{dw2-msg-03-1795523279} & 11,23 & Inst\^{a}ncia \#2 \\
+\#4 & 12:28:59 & \texttt{dw2-msg-04-1795523339} & 11,10 & Inst\^{a}ncia \#1 \\
+\#5 & 12:29:59 & \texttt{dw2-msg-05-1795523399} & 10,29 & Inst\^{a}ncia \#4 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{imagens/cenario1/activemq.jpg}
+    \caption{Console web do ActiveMQ ap\'{o}s o Cen\'{a}rio 1: fila \texttt{dw2.mensagens} sem mensagens pendentes (\textit{Enqueued} = \textit{Dequeued} = 16).}
+    \label{fig:c1_activemq}
+\end{figure}
+
+\subsection{Cen\'{a}rio 2: Difus\~{a}o \textit{Fan-out} via T\'{o}pico \textit{Publish/Subscribe}}
+
+No modo \textit{Fan-out}, as 5 inst\^{a}ncias foram inscritas no t\'{o}pico \texttt{topic://dw2.fanout} (\texttt{./run\_consumers.sh fanout}) e o produtor publicou \textbf{uma \'{u}nica mensagem} (\texttt{--mode=fanout --count=1 --interval=0}). Conforme a Figura~\ref{fig:c2_terminais}, o produtor conectou em \textbf{7,21~ms} e publicou \texttt{dw2-msg-01-1795525779} \`{a}s \texttt{13:09:39} em \textbf{8,67~ms}; no mesmo segundo, \textbf{todas as 5 inst\^{a}ncias} receberam c\'{o}pias id\^{e}nticas e encerraram. A Figura~\ref{fig:c2_activemq} comprova o \textit{fan-out} na aba \textit{Topics} do ActiveMQ, exibindo \texttt{dw2.fanout} com \textbf{\texttt{Messages Enqueued = 1}} e \textbf{\texttt{Messages Dequeued = 5}}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{imagens/cenario2/2terminais.jpg}
+    \caption{Cen\'{a}rio 2 (\textit{Fan-out}): 1 mensagem publicada em \texttt{topic://dw2.fanout} entregue simultaneamente a todas as 5 inst\^{a}ncias consumidoras.}
+    \label{fig:c2_terminais}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{imagens/cenario2/activemq.jpg}
+    \caption{Aba \textit{Topics} do ActiveMQ ap\'{o}s o Cen\'{a}rio 2: t\'{o}pico \texttt{dw2.fanout} com 1 mensagem enfileirada e 5 entregues.}
+    \label{fig:c2_activemq}
+\end{figure}
+
+\subsection{Cen\'{a}rio 3: Mensagens Persistentes (KahaDB) versus Vol\'{a}teis}
+
+Sem consumidores ativos, publicaram-se 5 mensagens persistentes (\texttt{Header.durable = true}) em \texttt{queue://dw2.persistente} e 5 vol\'{a}teis (\texttt{Header.durable = false}) em \texttt{queue://dw2.volatil}. Em seguida, reiniciou-se o \textit{broker} com \texttt{docker compose restart activemq}. A Figura~\ref{fig:c3_comparativo} compara o console do ActiveMQ antes e depois do rein\'{i}cio: \texttt{dw2.persistente} preservou integralmente as \textbf{5 mensagens pendentes} (recuperadas do KahaDB no volume Docker), enquanto \texttt{dw2.volatil} perdeu todas as mensagens (\textbf{0 pendentes}). Em contrapartida, o envio vol\'{a}til foi cerca de $2\times$ mais r\'{a}pido ($\approx 1,78$~ms contra $\approx 3,66$~ms no modo persistente em envios sequenciais), evidenciando o \textit{trade-off} entre durabilidade e lat\^{e}ncia de escrita em disco.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[b]{0.86\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{imagens/cenario3/activemq-1.jpg}
+        \caption{Antes do rein\'{i}cio: \texttt{dw2.persistente} e \texttt{dw2.volatil} com 5 mensagens pendentes cada.}
+        \label{fig:c3_antes}
+    \end{subfigure}
+    \vspace{0.25cm}
+    \begin{subfigure}[b]{0.86\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{imagens/cenario3/activemq-2.jpg}
+        \caption{Depois do \texttt{docker compose restart activemq}: \texttt{dw2.persistente} mant\'{e}m 5 mensagens; \texttt{dw2.volatil} cai para 0.}
+        \label{fig:c3_depois}
+    \end{subfigure}
+    \caption{Comparativo de persist\^{e}ncia no console do ActiveMQ antes e depois da reinicializa\c{c}\~{a}o do \textit{broker}.}
+    \label{fig:c3_comparativo}
+\end{figure}
+
+\subsection{S\'{i}ntese Comparativa das Op\c{c}\~{o}es Exploradas}
+
+A Tabela~\ref{tab:sintese} consolida as op\c{c}\~{o}es do protocolo AMQP 1.0 exploradas, alinhadas \`{a} an\'{a}lise de cen\'{a}rios de \cite{bezerra2024security}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{S\'{i}ntese comparativa das op\c{c}\~{o}es de envio AMQP 1.0 exploradas no Apache ActiveMQ.}
+\label{tab:sintese}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Op\c{c}\~{a}o / Modo} & \textbf{Mecanismo no AMQP 1.0} & \textbf{Comportamento Observado} & \textbf{Aplica\c{c}\~{a}o T\'{i}pica} \\
+\midrule
+Fila (\texttt{queue://}) & \textit{Capability} \texttt{queue}; \texttt{link-credit=1} & 1 mensagem por consumidor (5 msgs $\rightarrow$ 5 inst\^{a}ncias) & Balanceamento de carga e processamento distribu\'{i}do \\
+\addlinespace
+Fan-out (\texttt{topic://}) & \textit{Capability} \texttt{topic} (\textit{Pub/Sub}) & 1 mensagem replicada para os 5 assinantes ativos & Alertas, eventos de telemetria e \textit{broadcast} \\
+\addlinespace
+Persistente & \texttt{Header.durable = true} (KahaDB) & Sobrevive ao rein\'{i}cio do \textit{broker}; maior lat\^{e}ncia & Transa\c{c}\~{o}es cr\'{i}ticas sem toler\^{a}ncia \`{a} perda \\
+\addlinespace
+Vol\'{a}til & \texttt{Header.durable = false} (RAM) & Perdida no rein\'{i}cio; publica\c{c}\~{a}o $\approx 2\times$ mais r\'{a}pida & Leituras peri\'{o}dicas de sensores substitu\'{i}veis \\
+\addlinespace
+QoS \textit{Unsettle} vs \textit{Settle} & Flag \texttt{settled} em \texttt{TRANSFER} & \textit{Unsettle} aguarda \texttt{DISPOSITION Accepted}; \textit{Settle} n\~{a}o aguarda & Equil\'{i}brio entre garantia de entrega e vaz\~{a}o \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 5. CONCLUSÃO
+% ==============================================================================
+\section{Conclus\~{a}o}
+\label{sec:conclusao}
+
+Este trabalho validou experimentalmente um ambiente completo de mensageria ass\'{i}ncrona com \textbf{Apache ActiveMQ Classic}, \textbf{Docker} e clientes \textbf{PHP} sob \textbf{AMQP 1.0}. A implementa\c{c}\~{a}o nativa do cliente permitiu dominar detalhes essenciais do protocolo --- autentica\c{c}\~{a}o SASL PLAIN, controle de fluxo com \texttt{link-credit=1} e supera\c{c}\~{a}o do \textit{local-idle-timeout} de 30s por meio de \textit{heartbeats} peri\'{o}dicos. Os tr\^{e}s cen\'{a}rios comprovaram na pr\'{a}tica a distribui\c{c}\~{a}o exclusiva em filas \textit{Point-to-Point}, a difus\~{a}o $1:N$ em t\'{o}picos \textit{Fan-out} e a resili\^{e}ncia da persist\^{e}ncia via KahaDB, corroborando Bezerra et al. \cite{bezerra2024security} quanto \`{a} necessidade de adequar protocolo e par\^{a}metros de confiabilidade aos requisitos de cada aplica\c{c}\~{a}o. Como trabalhos futuros, sugere-se incorporar criptografia SSL/TLS (porta \texttt{5671}) e comparar AMQP 1.0, STOMP e MQTT sobre o mesmo \textit{broker}.
+
+% ==============================================================================
+% Referências Bibliográficas
+% ==============================================================================
+\bibliographystyle{ieeetr}
+\bibliography{referencias}
+
+\end{document}

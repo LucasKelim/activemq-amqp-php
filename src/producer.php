@@ -113,8 +113,8 @@ for ($i = 1; $i <= $count; $i++) {
     echo "           Payload: {$payload}\n";
 
     if ($i < $count && $interval > 0) {
-        echo sprintf("[%s] Aguardando %d segundos até a próxima publicação...\n\n", date('H:i:s'), $interval);
-        sleep($interval);
+        echo sprintf("[%s] Aguardando %d segundos até a próxima publicação (mantendo heartbeat AMQP)...\n\n", date('H:i:s'), $interval);
+        $client->sleepWithHeartbeat($interval);
     }
 }
 
