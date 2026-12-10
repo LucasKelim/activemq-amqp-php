@@ -33,6 +33,7 @@ composer.lock
 # Logs e arquivos temporários
 *.tmp
 *.bak
+.stdout.lock
 
 pdf/
 prints/

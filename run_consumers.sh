@@ -6,16 +6,24 @@
 
 MODE="${1:-queue}"
 
-echo "======================================================================"
-echo " Iniciando 5 instâncias simultâneas do Consumidor AMQP 1.0 (Modo: ${MODE:u})"
-echo " Cada instância lerá exatamente 1 mensagem e encerrará."
-echo "======================================================================"
+CYAN='\033[36m'
+GREEN='\033[32m'
+BOLD='\033[1m'
+RESET='\033[0m'
+LINE='────────────────────────────────────────────────────────────────────'
+
+printf "${CYAN}┌%s┐${RESET}\n" "$LINE"
+printf "${CYAN}│${RESET} ${BOLD}CONSUMIDORES AMQP 1.0 — 5 INSTÂNCIAS SIMULTÂNEAS (MODO: %s)${RESET}\n" "${MODE:u}"
+printf "${CYAN}│${RESET} Cada instância lê exatamente 1 mensagem (link-credit=1) e encerra\n"
+printf "${CYAN}└%s┘${RESET}\n\n" "$LINE"
 
 for i in 1 2 3 4 5; do
   docker compose run --rm -T php src/consumer.php --instance=$i --mode=$MODE &
 done
 
 wait
-echo "======================================================================"
-echo " Todas as 5 instâncias finalizaram sua leitura!"
-echo "======================================================================"
+rm -f .stdout.lock
+
+printf "\n${GREEN}%s${RESET}\n" "$LINE"
+printf "${GREEN}${BOLD} ✔ Todas as 5 instâncias concluíram a leitura única e encerraram.${RESET}\n"
+printf "${GREEN}%s${RESET}\n" "$LINE"

@@ -54,29 +54,49 @@ $defaultDest = ($mode === 'fanout' || $mode === 'topic')
 
 $destination = (string) ($options['dest'] ?? $defaultDest);
 
-echo "======================================================================\n";
-echo " PRODUTOR AMQP 1.0 - APACHE ACTIVEMQ\n";
-echo "======================================================================\n";
-echo sprintf(" Broker AMQP  : %s:%d\n", $host, $port);
-echo sprintf(" Modo Envio   : %s (%s)\n", strtoupper($mode), $destination);
-echo sprintf(" Persistência : %s (Header.durable = %s)\n", $persistent ? 'PERSISTENTE (KahaDB)' : 'NÃO-PERSISTENTE (Memória)', $persistent ? 'true' : 'false');
-echo sprintf(" QoS AMQP 1.0 : %s\n", $settled ? 'SETTLE FORMAT (Pré-confirmado)' : 'UNSETTLE FORMAT (Confiável / Aguarda ACK)');
-echo sprintf(" Mensagens    : %d mensagens (Intervalo: %ds)\n", $count, $interval);
-if ($ttl !== null) {
-    echo sprintf(" TTL          : %d ms\n", $ttl);
-}
-echo "======================================================================\n\n";
+// Cores ANSI para saída legível no terminal
+$cReset   = "\033[0m";
+$cBold    = "\033[1m";
+$cDim     = "\033[2m";
+$cGreen   = "\033[32m";
+$cYellow  = "\033[33m";
+$cBlue    = "\033[34m";
+$cMagenta = "\033[35m";
+$cCyan    = "\033[36m";
+
+$boxLine = str_repeat('─', 68);
+$persistLabel = $persistent
+    ? "{$cGreen}PERSISTENTE{$cReset} (KahaDB / durable=true)"
+    : "{$cYellow}VOLÁTIL{$cReset} (Memória RAM / durable=false)";
+$qosLabel = $settled
+    ? "{$cYellow}SETTLE{$cReset} (Pré-confirmado)"
+    : "{$cGreen}UNSETTLE{$cReset} (Confiável / Aguarda ACK)";
+
+echo "{$cCyan}┌{$boxLine}┐{$cReset}\n";
+echo "{$cCyan}│{$cReset} {$cBold}PRODUTOR AMQP 1.0 — APACHE ACTIVEMQ CLASSIC{$cReset}\n";
+echo "{$cCyan}├{$boxLine}┤{$cReset}\n";
+echo sprintf("{$cCyan}│{$cReset}  Broker       : {$cBold}%s:%d{$cReset}\n", $host, $port);
+echo sprintf("{$cCyan}│{$cReset}  Modo / Dest. : {$cMagenta}%s{$cReset} (%s)\n", strtoupper($mode), $destination);
+echo sprintf("{$cCyan}│{$cReset}  Persistência : %s\n", $persistLabel);
+echo sprintf("{$cCyan}│{$cReset}  QoS AMQP 1.0 : %s\n", $qosLabel);
+echo sprintf("{$cCyan}│{$cReset}  Mensagens    : {$cBold}%d{$cReset} (Intervalo: %ds)%s\n", $count, $interval, $ttl !== null ? " | TTL: {$ttl} ms" : '');
+echo "{$cCyan}└{$boxLine}┘{$cReset}\n\n";
 
 $tConnStart = microtime(true);
 $client = new Amqp10Client($host, $port, $user, $pass, 'producer-php-' . getmypid());
 $client->connect();
 $tConnMs = (microtime(true) - $tConnStart) * 1000;
 
-echo sprintf("[%s] Conectado ao ActiveMQ via AMQP 1.0 em %.2f ms (Container ID: %s)\n\n", date('H:i:s'), $tConnMs, $client->getContainerId());
+echo sprintf(
+    "{$cDim}[%s]{$cReset} {$cGreen}✔{$cReset} Conectado ao ActiveMQ via AMQP 1.0 em {$cBold}%.2f ms{$cReset}\n\n",
+    date('H:i:s'),
+    $tConnMs
+);
 
 for ($i = 1; $i <= $count; $i++) {
     $timestamp = date('Y-m-d H:i:s');
     $msgId = sprintf('dw2-msg-%02d-%d', $i, time());
+    $texto = "Mensagem #{$i} de {$count} publicada via AMQP 1.0 em PHP";
 
     $payload = json_encode([
         'numero'      => $i,
@@ -86,7 +106,7 @@ for ($i = 1; $i <= $count; $i++) {
         'persistente' => $persistent,
         'qos'         => $settled ? 'settled' : 'unsettled',
         'enviado_em'  => $timestamp,
-        'texto'       => "Mensagem #{$i} de {$count} publicada via AMQP 1.0 em PHP",
+        'texto'       => $texto,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
     $tPubStart = microtime(true);
@@ -100,23 +120,37 @@ for ($i = 1; $i <= $count; $i++) {
     );
     $tPubMs = (microtime(true) - $tPubStart) * 1000;
 
+    $durableTag = $persistent ? "{$cGreen}SIM{$cReset}" : "{$cYellow}NÃO{$cReset}";
+
     echo sprintf(
-        "[%s] [PUBLICADA %d/%d] ID: %s | Destino: %s | Persistente: %s | Tempo Pub: %.2f ms\n",
+        "{$cDim}[%s]{$cReset} {$cGreen}{$cBold}➜ PUBLICADA [%d/%d]{$cReset}  ID: {$cMagenta}%s{$cReset}\n",
         date('H:i:s'),
         $i,
         $count,
-        $msgId,
+        $msgId
+    );
+    echo sprintf(
+        "           Destino: {$cCyan}%s{$cReset} | Durable: %s | {$cYellow}%.2f ms{$cReset}\n",
         $destination,
-        $persistent ? 'SIM' : 'NÃO',
+        $durableTag,
         $tPubMs
     );
-    echo "           Payload: {$payload}\n";
+    echo "           Texto  : \"{$texto}\"\n";
 
     if ($i < $count && $interval > 0) {
-        echo sprintf("[%s] Aguardando %d segundos até a próxima publicação (mantendo heartbeat AMQP)...\n\n", date('H:i:s'), $interval);
+        echo sprintf(
+            "{$cDim}[%s]{$cReset} {$cYellow}♥ Aguardando %ds (heartbeat AMQP 1.0 ativo a cada 10s)...{$cReset}\n\n",
+            date('H:i:s'),
+            $interval
+        );
         $client->sleepWithHeartbeat($interval);
     }
 }
 
 $client->disconnect();
-echo sprintf("\n[%s] Todas as %d mensagens foram publicadas com sucesso. Conexão AMQP encerrada.\n", date('H:i:s'), $count);
+echo sprintf(
+    "\n{$cDim}[%s]{$cReset} {$cGreen}{$cBold}✔ Concluído: %d/%d mensagens publicadas. Conexão encerrada.{$cReset}\n",
+    date('H:i:s'),
+    $count,
+    $count
+);

@@ -42,46 +42,70 @@ $defaultDest = ($mode === 'fanout' || $mode === 'topic')
 
 $destination = (string) ($options['dest'] ?? $defaultDest);
 
-$containerId = sprintf('consumer-instancia-%s-pid-%d', $instance, getmypid());
+// Cores ANSI para saída legível no terminal
+$cReset   = "\033[0m";
+$cBold    = "\033[1m";
+$cDim     = "\033[2m";
+$cGreen   = "\033[32m";
+$cYellow  = "\033[33m";
+$cMagenta = "\033[35m";
+$cCyan    = "\033[36m";
 
-echo sprintf(
-    "[%s] [INSTÂNCIA #%s] Iniciando consumidor AMQP 1.0 | Modo: %s (%s)\n",
-    date('H:i:s'),
-    $instance,
-    strtoupper($mode),
-    $destination
-);
+/**
+ * Escreve um bloco no STDOUT de forma atômica (com lock de arquivo),
+ * evitando que instâncias concorrentes intercalem linhas no terminal.
+ */
+$writeAtomic = static function (string $text): void {
+    $lockPath = dirname(__DIR__) . '/.stdout.lock';
+    $fp = @fopen($lockPath, 'c');
+    if ($fp !== false) {
+        flock($fp, LOCK_EX);
+        fwrite(STDOUT, $text);
+        fflush(STDOUT);
+        usleep(15000);
+        flock($fp, LOCK_UN);
+        fclose($fp);
+        return;
+    }
+    fwrite(STDOUT, $text);
+    fflush(STDOUT);
+};
+
+$containerId = sprintf('consumer-instancia-%s-pid-%d', $instance, getmypid());
 
 $tConnStart = microtime(true);
 $client = new Amqp10Client($host, $port, $user, $pass, $containerId);
 $client->connect();
 $tConnMs = (microtime(true) - $tConnStart) * 1000;
 
-echo sprintf(
-    "[%s] [INSTÂNCIA #%s] Conectado ao ActiveMQ em %.2f ms. Aguardando 1 mensagem (link-credit=1)...\n",
+$writeAtomic(sprintf(
+    "{$cDim}[%s]{$cReset} {$cCyan}● [INSTÂNCIA #%s]{$cReset} Conectada em {$cYellow}%.2f ms{$cReset} (%s | link-credit=1)\n",
     date('H:i:s'),
     $instance,
-    $tConnMs
-);
+    $tConnMs,
+    $destination
+));
 
 $message = $client->consumeOne($destination, $timeout);
-
-echo sprintf(
-    "[%s] [INSTÂNCIA #%s] >>> MENSAGEM RECEBIDA! <<<\n" .
-    "           Message ID  : %s\n" .
-    "           Persistente : %s\n" .
-    "           Conteúdo    : %s\n",
-    date('H:i:s'),
-    $instance,
-    $message['messageId'] !== '' ? $message['messageId'] : '(sem id)',
-    $message['persistent'] ? 'SIM (Durable)' : 'NÃO (Non-Durable)',
-    $message['body']
-);
-
 $client->disconnect();
 
-echo sprintf(
-    "[%s] [INSTÂNCIA #%s] Leitura única concluída (ACK enviado). Encerrando instância.\n",
+$decoded = json_decode($message['body'], true);
+$displayText = is_array($decoded) && isset($decoded['texto'])
+    ? (string) $decoded['texto']
+    : $message['body'];
+
+$msgId = $message['messageId'] !== '' ? $message['messageId'] : '(sem id)';
+$durableTag = $message['persistent'] ? "{$cGreen}SIM (Durable){$cReset}" : "{$cYellow}NÃO (Volátil){$cReset}";
+
+$block = sprintf(
+    "\n{$cDim}[%s]{$cReset} {$cGreen}{$cBold}✔ [INSTÂNCIA #%s] MENSAGEM RECEBIDA (ACK enviado){$cReset}\n" .
+    "           ID     : {$cMagenta}%s{$cReset} | Durable: %s\n" .
+    "           Texto  : \"%s\"\n",
     date('H:i:s'),
-    $instance
+    $instance,
+    $msgId,
+    $durableTag,
+    $displayText
 );
+
+$writeAtomic($block);
